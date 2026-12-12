@@ -1,6 +1,6 @@
 [package]
 name = "inkveil"
-version = "0.1.0"
+version = "0.1.1"
 description = "InkVeil — 截图隐私打码与美化助手"
 authors = ["InkVeil"]
 edition = "2024"

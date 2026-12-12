@@ -16,6 +16,7 @@ export type RedactionRuleType =
   | "jwt"
   | "email"
   | "phone"
+  | "password"
   | "path_user"
   | "manual";
 
@@ -72,6 +73,7 @@ const SMART_TEXTS: Record<
 > = {
   email: ["example@xxx.com", "user@xxx.com", "test@xx.co", "xxx@x.co"],
   phone: ["13800008888", "138000088", "138xxxx"],
+  password: ["12345678", "123456", "123"],
   url: [
     "http://127.0.0.1:8080/api",
     "http://192.168.1.100:8080/api",
@@ -297,10 +299,14 @@ function paintSmartReplace(
   );
   const textWidth = output.measureText(text).width;
   // Inline values start at the left edge of the blank gap after their prefix,
-  // not at its midpoint. The gap midpoint is only the erase centre.
-  const textLeft = redaction.inline
-    ? Math.min(clean.textLeft, rect.x - 2)
-    : clean.left;
+  // not at its midpoint. The gap midpoint is only the erase centre. Password
+  // masks use the original glyph box so every character keeps its slot width.
+  const textLeft =
+    redaction.ruleType === "password"
+      ? rect.x
+      : redaction.inline
+        ? Math.min(clean.textLeft, rect.x - 2)
+        : clean.left;
   const tailRect =
     !isUrlRedaction && line && lineInk && lineInk.right > clean.right + 2
       ? {
@@ -312,6 +318,7 @@ function paintSmartReplace(
       : null;
   const reflow =
     !isUrlRedaction &&
+    redaction.ruleType !== "password" &&
     Boolean(line && tailRect) &&
     background.variance <= INLINE_REFLOW_VARIANCE_LIMIT &&
     textWidth < cleanWidth - 0.5 &&
@@ -361,14 +368,12 @@ function paintSmartReplace(
   );
   output.globalAlpha = textAlpha;
   output.fillStyle = rgb(ink.inkColor);
-  output.fillText(
-    text,
-    Math.round(center ? eraseLeft + eraseWidth / 2 : textLeft),
-    Math.round(
-      adjacent?.baseline ??
-        (redaction.lineText ? ink.inkBottom - font.descent : ink.inkBottom),
-    ),
+  const drawX = Math.round(center ? eraseLeft + eraseWidth / 2 : textLeft);
+  const drawY = Math.round(
+    adjacent?.baseline ??
+      (redaction.lineText ? ink.inkBottom - font.descent : ink.inkBottom),
   );
+  output.fillText(text, drawX, drawY);
   output.globalAlpha = 1;
 }
 
@@ -1114,6 +1119,17 @@ function calibrateText(
   };
 }
 
+function maskPasswordLike(original: string): string {
+  const length = Array.from(original).length;
+  if (length >= 8) {
+    return "12345678";
+  }
+  if (length >= 6) {
+    return "123456";
+  }
+  return "1234";
+}
+
 function pickSmartText(
   context: CanvasRenderingContext2D,
   ruleType: RedactionRuleType,
@@ -1144,6 +1160,15 @@ function pickSmartText(
     }
     if (best) {
       return best.text;
+    }
+  } else if (ruleType === "password") {
+    if (original) {
+      return maskPasswordLike(original);
+    }
+    for (const candidate of candidates) {
+      if (context.measureText(candidate).width <= availableWidth) {
+        return candidate;
+      }
     }
   } else {
     for (const candidate of candidates) {

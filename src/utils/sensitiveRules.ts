@@ -5,6 +5,7 @@ export type SensitiveKind =
   | "ip"
   | "email"
   | "phone"
+  | "password"
   | "path";
 
 export type SensitiveLabel =
@@ -16,6 +17,7 @@ export type SensitiveLabel =
   | "IP/端口"
   | "邮箱"
   | "手机号"
+  | "密码"
   | "路径";
 
 export type OcrBox = {
@@ -115,6 +117,12 @@ const API_PREFIX =
 const API_ASSIGNMENT =
   /\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|token|secret|password|passwd|pwd|key)\b\s*[:=]\s*["']?([^\s"',;]+)["']?/gi;
 
+// Chinese password labels are often rendered as their own column label, with
+// the value on a following line and no `password=` prefix. When the label and
+// value share a line, this rule catches the value directly.
+const PASSWORD_INLINE =
+  /(?:密码|口令)\s*[:：=]?\s*([^\s,，。;；]{6,128})/g;
+
 // OCR often confuses O/0 and reads punctuation in long tokens as symbols.
 // Keep the three-segment shape and the unmistakable `eyJ` header, but accept
 // any non-space characters inside each segment so a noisy token is still
@@ -173,6 +181,17 @@ function isHighEntropy(value: string) {
     /[^A-Za-z0-9]/.test(clean),
   ].filter(Boolean).length;
   return classes >= 2 && new Set(clean).size >= 5;
+}
+
+function isLikelyPasswordValue(value: string) {
+  const clean = value.trim();
+  if (clean.length < 4 || clean.length > 128) {
+    return false;
+  }
+  if (/^[*•·.\s]+$/.test(clean)) {
+    return false;
+  }
+  return !COMMON_SECRET_VALUES.has(clean.toLowerCase());
 }
 
 function isLikelyVersion(text: string, start: number, end: number) {
@@ -488,6 +507,23 @@ function makeMatchers(): Matcher[] {
       },
     },
     {
+      kind: "password",
+      label: "密码",
+      priority: 96,
+      expression: PASSWORD_INLINE,
+      extract: (match) => {
+        const value = match[1];
+        if (!value || !isLikelyPasswordValue(value)) {
+          return null;
+        }
+        const relative = match[0].lastIndexOf(value);
+        return {
+          start: (match.index ?? 0) + relative,
+          end: (match.index ?? 0) + relative + value.length,
+        };
+      },
+    },
+    {
       kind: "path",
       label: "路径",
       priority: 85,
@@ -751,6 +787,193 @@ function smartFindingBox(
   );
 }
 
+function isPasswordLabelText(text: string) {
+  const normalized = text.trim().replace(/[：:]$/g, "").trim();
+  return /^(密码|口令|password|passwd|pwd)$/i.test(normalized);
+}
+
+function isPasswordValueWord(text: string) {
+  return !isPasswordLabelText(text) && isLikelyPasswordValue(text);
+}
+
+function addLabeledPasswordFindings(
+  lines: OcrLineInput[],
+  findings: SensitiveFinding[],
+  imageWidth: number,
+  imageHeight: number,
+) {
+  const labels: Array<{ lineIndex: number; word: OcrWordInput }> = [];
+  lines.forEach((line, lineIndex) => {
+    for (const word of line.words) {
+      if (isPasswordLabelText(word.text)) {
+        labels.push({ lineIndex, word });
+      }
+    }
+  });
+
+  const usedValues = new Set<string>();
+  for (const label of labels) {
+    let best:
+      | {
+          lineIndex: number;
+          word: OcrWordInput;
+          score: number;
+        }
+      | null = null;
+
+    lines.forEach((targetLine, targetIndex) => {
+      if (targetIndex === label.lineIndex) {
+        return;
+      }
+      for (const word of targetLine.words) {
+        const value = word.text.trim();
+        if (!isPasswordValueWord(value)) {
+          continue;
+        }
+        const gap = word.bbox.y - (label.word.bbox.y + label.word.bbox.h);
+        if (gap < -1 || gap > Math.max(120, label.word.bbox.h * 5)) {
+          continue;
+        }
+        const overlap =
+          Math.min(word.bbox.x + word.bbox.w, label.word.bbox.x + label.word.bbox.w) -
+          Math.max(word.bbox.x, label.word.bbox.x);
+        if (overlap < Math.min(word.bbox.w, label.word.bbox.w) * 0.35) {
+          continue;
+        }
+        const score = gap + Math.abs(word.bbox.x - label.word.bbox.x);
+        if (!best || score < best.score) {
+          best = { lineIndex: targetIndex, word, score };
+        }
+      }
+    });
+
+    const selected = best as
+      | { lineIndex: number; word: OcrWordInput; score: number }
+      | null;
+    if (!selected) {
+      continue;
+    }
+    const targetLine = lines[selected.lineIndex];
+    const value = selected.word.text.trim();
+    const key = `${selected.lineIndex}:${value}`;
+    if (usedValues.has(key)) {
+      continue;
+    }
+    const alreadyCovered = findings.some(
+      (finding) =>
+        finding.lineIndex === selected.lineIndex &&
+        finding.bbox.x <= selected.word.bbox.x + selected.word.bbox.w &&
+        finding.bbox.x + finding.bbox.w >= selected.word.bbox.x,
+    );
+    if (alreadyCovered) {
+      continue;
+    }
+    const localStart = targetLine.text.indexOf(value);
+    const start = localStart >= 0 ? localStart : 0;
+    const end = localStart >= 0 ? localStart + value.length : value.length;
+    findings.push({
+      id: `scan-${selected.lineIndex}-password-label-${start}-${end}`,
+      kind: "password",
+      label: "密码",
+      text: value,
+      lineIndex: selected.lineIndex,
+      start,
+      end,
+      bbox: smartFindingBox(selected.word.bbox, imageWidth, imageHeight),
+      lineBbox: clampBox(targetLine.bbox, imageWidth, imageHeight),
+      lineText: targetLine.text,
+      monospace: detectMonospace(targetLine, lines),
+      inline: false,
+    });
+    usedValues.add(key);
+  }
+}
+
+function isLikelyStandaloneSecret(value: string) {
+  const clean = value.trim();
+  if (clean.length < 8 || clean.length > 64) {
+    return false;
+  }
+  if (/\s/.test(clean)) {
+    return false;
+  }
+  if (/^https?:\/\//i.test(clean) || /[\\/]/.test(clean)) {
+    return false;
+  }
+  if (/^v?\d+(?:\.\d+){2,}(?:[-+].*)?$/i.test(clean)) {
+    return false;
+  }
+  if (
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      clean,
+    ) ||
+    /^[0-9a-f]{32,64}$/i.test(clean)
+  ) {
+    return false;
+  }
+  if (COMMON_SECRET_VALUES.has(clean.toLowerCase())) {
+    return false;
+  }
+  const classes = [
+    /[a-z]/.test(clean),
+    /[A-Z]/.test(clean),
+    /\d/.test(clean),
+    /[^A-Za-z0-9]/.test(clean),
+  ].filter(Boolean).length;
+  return classes >= 3;
+}
+
+function addStandalonePasswordFindings(
+  lines: OcrLineInput[],
+  findings: SensitiveFinding[],
+  imageWidth: number,
+  imageHeight: number,
+) {
+  lines.forEach((line, lineIndex) => {
+    if (line.words.length === 0) {
+      return;
+    }
+    const candidates =
+      line.words.length === 1
+        ? line.words
+        : [line.words[0], line.words[line.words.length - 1]];
+    for (const word of candidates) {
+      const value = word.text.trim();
+      if (!isLikelyStandaloneSecret(value)) {
+        continue;
+      }
+      const alreadyCovered = findings.some(
+        (finding) =>
+          finding.lineIndex === lineIndex &&
+          Math.min(
+            finding.bbox.x + finding.bbox.w,
+            word.bbox.x + word.bbox.w,
+          ) > Math.max(finding.bbox.x, word.bbox.x),
+      );
+      if (alreadyCovered) {
+        continue;
+      }
+      const localStart = line.text.indexOf(value);
+      const start = localStart >= 0 ? localStart : 0;
+      const end = localStart >= 0 ? localStart + value.length : value.length;
+      findings.push({
+        id: `scan-${lineIndex}-password-standalone-${start}-${end}`,
+        kind: "password",
+        label: "密码",
+        text: value,
+        lineIndex,
+        start,
+        end,
+        bbox: smartFindingBox(word.bbox, imageWidth, imageHeight),
+        lineBbox: clampBox(line.bbox, imageWidth, imageHeight),
+        lineText: line.text,
+        monospace: detectMonospace(line, lines),
+        inline: false,
+      });
+    }
+  });
+}
+
 export function findSensitiveFindings(
   lines: OcrLineInput[],
   imageWidth: number,
@@ -842,6 +1065,9 @@ export function findSensitiveFindings(
       });
     }
   });
+
+  addLabeledPasswordFindings(lines, findings, imageWidth, imageHeight);
+  addStandalonePasswordFindings(lines, findings, imageWidth, imageHeight);
 
   return findings;
 }

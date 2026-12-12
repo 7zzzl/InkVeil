@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.1.1 — 2026-12-12
+
+### Added
+
+- Password detection for credential forms, including Chinese `密码`/`口令`
+  labels on the line above the value, standalone password values, and
+  `password=...`/`pwd=...` inline forms.
+- Right-click on a redaction to remove only that redaction; right-click on empty
+  canvas space to undo the last operation.
+
+### Changed
+
+- Password placeholders are numeric only: `12345678` for passwords of eight or
+  more characters, `123456` for six to seven, and `1234` for shorter values.
+- Password text is rendered at the original font size, baseline, and left
+  position with natural digit spacing, instead of being stretched across the
+  original box.
+
 ## v0.1.0 — 2026-12-11
 
 First public release of InkVeil.

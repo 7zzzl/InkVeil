@@ -109,6 +109,8 @@ function ruleTypeForFinding(finding: SensitiveFinding): RedactionRuleType {
       return "email";
     case "phone":
       return "phone";
+    case "password":
+      return "password";
     case "path":
       return "path_user";
     case "ip":
@@ -1858,7 +1860,7 @@ function App() {
     event: ReactMouseEvent<HTMLCanvasElement>,
   ) => {
     event.preventDefault();
-    if (!image || candidates.length === 0) {
+    if (!image) {
       return;
     }
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -1869,7 +1871,26 @@ function App() {
     const candidate = findCandidateAt(candidates, imagePoint);
     if (candidate) {
       removeCandidate(candidate.id);
+      return;
     }
+    const hit = findRedactionAt(
+      redactions,
+      imagePoint,
+      Math.ceil(10 / Math.max(0.1, zoom)),
+    );
+    if (hit) {
+      dispatch({ type: "delete", id: hit });
+      setSelectedId(null);
+      setPending(null);
+      setScanMessage("已撤销这一处打码。");
+      return;
+    }
+    if (!canUndo) {
+      setScanMessage("没有可撤销的操作。");
+      return;
+    }
+    undo();
+    setScanMessage("已撤销上一步操作。");
   };
 
   return (
@@ -3211,14 +3232,15 @@ function finalizeRedactionRect(
 function findRedactionAt(
   redactions: Redaction[],
   point: Point,
+  padding = 0,
 ): string | null {
   for (let index = redactions.length - 1; index >= 0; index -= 1) {
     const redaction = redactions[index];
     if (
-      point.x >= redaction.x &&
-      point.x < redaction.x + redaction.w &&
-      point.y >= redaction.y &&
-      point.y < redaction.y + redaction.h
+      point.x >= redaction.x - padding &&
+      point.x < redaction.x + redaction.w + padding &&
+      point.y >= redaction.y - padding &&
+      point.y < redaction.y + redaction.h + padding
     ) {
       return redaction.id;
     }
