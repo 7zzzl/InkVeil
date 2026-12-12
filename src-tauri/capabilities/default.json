@@ -11,6 +11,7 @@
     "core:window:allow-set-focus",
     "clipboard-manager:allow-read-image",
     "clipboard-manager:allow-write-image",
+    "autostart:default",
     "dialog:allow-save",
     "notification:default",
     "fs:read-app-specific-dirs-recursive",

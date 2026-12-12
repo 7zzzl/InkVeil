@@ -18,12 +18,14 @@ export type AppSettings = {
   altQMode: AltQMode;
   silentMode: RedactionMode;
   historyRetention: HistoryRetention;
+  autoStart: boolean;
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
   altQMode: "silent",
   silentMode: "smart_replace",
   historyRetention: { mode: "count", limit: 10 },
+  autoStart: false,
 };
 
 const SETTINGS_FILE = "settings.json";
@@ -82,6 +84,7 @@ export function normalizeSettings(value: unknown): AppSettings {
     altQMode: candidate.altQMode === "editor" ? "editor" : "silent",
     silentMode: normalizeMode(candidate.silentMode),
     historyRetention: normalizeRetention(candidate.historyRetention),
+    autoStart: candidate.autoStart === true,
   };
 }
 

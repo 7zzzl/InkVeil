@@ -1,8 +1,8 @@
 [package]
 name = "inkveil"
-version = "0.1.1"
-description = "InkVeil — 截图隐私打码与美化助手"
-authors = ["InkVeil"]
+version = "0.1.2"
+description = "墨隐 InkVeil — 截图隐私打码与美化助手"
+authors = ["墨隐 InkVeil"]
 edition = "2024"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -20,6 +20,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-clipboard-manager = "2"
+tauri-plugin-autostart = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-global-shortcut = "2"

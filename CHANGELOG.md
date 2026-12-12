@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.1.2 — 2026-12-12
+
+### Added
+
+- Optional **开机自启动** setting. When enabled, InkVeil starts at login so
+  the global shortcuts are available immediately; the setting is persisted
+  locally and can be turned off at any time.
+
+### Changed
+
+- Chinese-first branding: the app display name is now **墨隐 InkVeil**, with a
+  Chinese-first README and an English copy at `README.en.md`.
+- Window title, notification title, and the in-app brand now use 墨隐 InkVeil.
+- Package identity (`InkVeil`, `io.github.7zzzl.inkveil`, `inkveil.exe`) is
+  unchanged so existing installs and app data keep working.
+
 ## v0.1.1 — 2026-12-12
 
 ### Added

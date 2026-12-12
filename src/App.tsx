@@ -13,6 +13,11 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { readImage, writeImage } from "@tauri-apps/plugin-clipboard-manager";
 import { save } from "@tauri-apps/plugin-dialog";
+import {
+  disable as disableAutostart,
+  enable as enableAutostart,
+  isEnabled as isAutostartEnabled,
+} from "@tauri-apps/plugin-autostart";
 import { writeFile } from "@tauri-apps/plugin-fs";
 import {
   isPermissionGranted,
@@ -33,6 +38,7 @@ import {
   Keyboard as KeyboardIcon,
   LoaderCircle,
   Maximize2 as FitIcon,
+  Power as PowerIcon,
   Redo2 as RedoIcon,
   ScanLine as ScanIcon,
   Settings as SettingsIcon,
@@ -392,7 +398,7 @@ function App() {
         granted = permission === "granted";
       }
       if (granted) {
-        sendNotification({ title: "InkVeil", body });
+        sendNotification({ title: "墨隐 InkVeil", body });
       }
     } catch (error) {
       // A blocked notification must never fail the clipboard workflow.
@@ -827,7 +833,7 @@ function App() {
       await notifySilent(
         reason === "no-image"
           ? "剪贴板中没有图片"
-          : "静默处理失败，请打开 InkVeil 重试",
+          : "静默处理失败，请打开墨隐重试",
       );
     } finally {
       if (!handedOffToCanvas) {
@@ -1423,6 +1429,26 @@ function App() {
     if (!settingsReady) {
       return;
     }
+    let cancelled = false;
+    void isAutostartEnabled()
+      .then((actual) => {
+        if (cancelled || actual === settings.autoStart) {
+          return;
+        }
+        return settings.autoStart ? enableAutostart() : disableAutostart();
+      })
+      .catch((error) => {
+        console.warn("同步开机自启动状态失败：", error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [settings.autoStart, settingsReady]);
+
+  useEffect(() => {
+    if (!settingsReady) {
+      return;
+    }
     void refreshHistory(true);
     const timer = window.setInterval(() => {
       void refreshHistory(false);
@@ -1900,8 +1926,13 @@ function App() {
           <div className="flex h-7 w-7 items-center justify-center rounded-md bg-slate-900 text-white">
             <ShieldIcon className="h-4 w-4" />
           </div>
-          <span className="text-[15px] font-bold tracking-[0.12em] text-slate-900 max-[1050px]:hidden">
-            INKVEIL
+          <span className="flex items-baseline gap-1.5 max-[1050px]:hidden">
+            <span className="text-[15px] font-bold tracking-[0.06em] text-slate-900">
+              墨隐
+            </span>
+            <span className="text-[9px] font-semibold tracking-[0.18em] text-slate-400">
+              INKVEIL
+            </span>
           </span>
         </div>
 
@@ -2555,6 +2586,29 @@ function SettingsDrawer({
   const setRetention = (historyRetention: HistoryRetention) => {
     onChange({ ...settings, historyRetention });
   };
+  const [autoStartBusy, setAutoStartBusy] = useState(false);
+  const [autoStartError, setAutoStartError] = useState("");
+  const toggleAutoStart = async () => {
+    if (autoStartBusy) {
+      return;
+    }
+    const next = !settings.autoStart;
+    setAutoStartBusy(true);
+    setAutoStartError("");
+    try {
+      if (next) {
+        await enableAutostart();
+      } else {
+        await disableAutostart();
+      }
+      onChange({ ...settings, autoStart: next });
+    } catch (error) {
+      console.error("设置开机自启动失败：", error);
+      setAutoStartError("设置失败，请检查系统权限后重试。");
+    } finally {
+      setAutoStartBusy(false);
+    }
+  };
   const countLimit =
     settings.historyRetention.mode === "count"
       ? settings.historyRetention.limit
@@ -2594,6 +2648,44 @@ function SettingsDrawer({
               <ShortcutRow keys="Alt+Q" action={altQAction} />
               <ShortcutRow keys="Alt+Shift+Q" action={inverseAction} />
             </div>
+          </div>
+        </section>
+
+        <section>
+          <SettingsSectionLabel icon={PowerIcon} title="启动与常驻" />
+          <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-sm">
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-[13px] font-semibold text-slate-900">
+                  开机自启动
+                </p>
+                <p className="mt-1 text-[12px] leading-5 text-slate-500">
+                  登录系统后自动启动墨隐，快捷键随时可用。
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.autoStart}
+                aria-label="开机自启动"
+                disabled={autoStartBusy}
+                onClick={() => void toggleAutoStart()}
+                className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:cursor-wait disabled:opacity-60 ${
+                  settings.autoStart ? "bg-slate-900" : "bg-slate-300"
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                    settings.autoStart ? "translate-x-5" : "translate-x-0.5"
+                  }`}
+                />
+              </button>
+            </div>
+            {autoStartError ? (
+              <p className="mt-2 text-[12px] font-medium leading-5 text-red-600">
+                {autoStartError}
+              </p>
+            ) : null}
           </div>
         </section>
 
