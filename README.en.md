@@ -35,6 +35,7 @@ InkVeil watches the clipboard for screenshots, finds the things you probably sho
 - **Precise canvas editing.** Wheel zoom around the pointer, `Space`/middle-button pan, fit-to-window, 1:1 view, undo/redo, and per-box deletion.
 - **History only when you copy.** The pre-redaction original is recorded only when output is actually copied or saved. History is content-deduplicated and can be removed or cleared in-app.
 - **Launch at login.** Enable it in Settings to start InkVeil automatically, so the global shortcuts are ready without opening the app manually.
+- **Chinese / English UI.** Follow the system language or pin the interface to Chinese or English in Settings; the tray menu and native notifications follow the same choice.
 - **No network dependency.** The OCR worker, WASM core, and English trained data ship inside the app.
 
 ## Redaction modes

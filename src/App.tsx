@@ -74,6 +74,12 @@ import {
   type HistoryRetention,
 } from "./settings";
 import {
+  LANGUAGE_OPTIONS,
+  resolveLanguage,
+  translateText,
+  useDocumentTranslation,
+} from "./i18n";
+import {
   clearHistory,
   deleteHistoryEntry,
   loadHistoryEntries,
@@ -321,6 +327,8 @@ function App() {
   );
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [settingsReady, setSettingsReady] = useState(false);
+  const language = resolveLanguage(settings.language);
+  useDocumentTranslation(language);
   const [silentProcessing, setSilentProcessing] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -398,13 +406,16 @@ function App() {
         granted = permission === "granted";
       }
       if (granted) {
-        sendNotification({ title: "墨隐 InkVeil", body });
+        sendNotification({
+          title: language === "zh" ? "墨隐 InkVeil" : "InkVeil",
+          body: translateText(body, language),
+        });
       }
     } catch (error) {
       // A blocked notification must never fail the clipboard workflow.
       console.warn("发送系统通知失败：", error);
     }
-  }, []);
+  }, [language]);
 
   const refreshHistory = useCallback(async (withThumbnails = true) => {
     if (!settingsLoadedRef.current) {
@@ -1039,9 +1050,11 @@ function App() {
 
     try {
       const path = await save({
-        title: "保存已打码的 PNG",
+        title: translateText("保存已打码的 PNG", language),
         defaultPath: createPngFileName(),
-        filters: [{ name: "PNG 图片", extensions: ["png"] }],
+        filters: [
+          { name: translateText("PNG 图片", language), extensions: ["png"] },
+        ],
       });
 
       if (!path) {
@@ -1274,6 +1287,7 @@ function App() {
         zoom,
         pan,
         viewport,
+        language,
       });
     });
 
@@ -1282,6 +1296,7 @@ function App() {
     candidates,
     composite,
     image,
+    language,
     pan,
     pending,
     redactions,
@@ -1424,6 +1439,15 @@ function App() {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    const title = language === "zh" ? "墨隐 InkVeil" : "InkVeil";
+    void getCurrentWindow()
+      .setTitle(title)
+      .catch((error) => {
+        console.warn("设置窗口标题失败：", error);
+      });
+  }, [language]);
 
   useEffect(() => {
     if (!settingsReady) {
@@ -1920,7 +1944,10 @@ function App() {
   };
 
   return (
-    <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-[#F1F5F9] text-slate-900">
+    <div
+      key={language}
+      className="flex h-dvh min-h-0 flex-col overflow-hidden bg-[#F1F5F9] text-slate-900"
+    >
       <header className="flex h-[52px] shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3">
         <div className="flex shrink-0 items-center gap-2">
           <div className="flex h-7 w-7 items-center justify-center rounded-md bg-slate-900 text-white">
@@ -1928,10 +1955,10 @@ function App() {
           </div>
           <span className="flex items-baseline gap-1.5 max-[1050px]:hidden">
             <span className="text-[15px] font-bold tracking-[0.06em] text-slate-900">
-              墨隐
+              {language === "zh" ? "墨隐" : "InkVeil"}
             </span>
             <span className="text-[9px] font-semibold tracking-[0.18em] text-slate-400">
-              INKVEIL
+              {language === "zh" ? "INKVEIL" : "PRIVACY"}
             </span>
           </span>
         </div>
@@ -2029,7 +2056,11 @@ function App() {
             ) : (
               <ClipboardIcon className="h-4 w-4" />
             )}
-            <span className="max-[980px]:hidden">
+            <span
+              className={
+                language === "zh" ? "max-[980px]:hidden" : "max-[1150px]:hidden"
+              }
+            >
               {isReading ? "读取中…" : "读取剪贴板"}
             </span>
           </button>
@@ -2047,7 +2078,11 @@ function App() {
             ) : (
               <DownloadIcon className="h-4 w-4" />
             )}
-            <span className="max-[980px]:hidden">
+            <span
+              className={
+                language === "zh" ? "max-[980px]:hidden" : "max-[1150px]:hidden"
+              }
+            >
               {busy === "saving" ? "保存中…" : "保存 PNG"}
             </span>
           </button>
@@ -2069,7 +2104,11 @@ function App() {
             ) : (
               <CopyIcon className="h-4 w-4" />
             )}
-            <span className="max-[980px]:hidden">
+            <span
+              className={
+                language === "zh" ? "max-[980px]:hidden" : "max-[1150px]:hidden"
+              }
+            >
               {busy === "copying" ? "复制中…" : "复制并关闭"}
             </span>
             {image && !exportDisabled && (
@@ -2172,7 +2211,11 @@ function App() {
               title="把全部候选框转为当前模式的正式打码，可一次撤销"
             >
               <CheckIcon className="h-4 w-4" />
-              <span>一键全码 ({candidates.length})</span>
+              <span>
+                {language === "zh"
+                  ? `一键全码 (${candidates.length})`
+                  : `Redact all (${candidates.length})`}
+              </span>
             </button>
             <button
               type="button"
@@ -2288,6 +2331,7 @@ function App() {
         error={historyError}
         busyId={historyBusyId}
         confirmClear={confirmClearHistory}
+        language={language}
         onClose={() => setHistoryOpen(false)}
         onRefresh={() => void refreshHistory(true)}
         onSelect={(entry) => void loadHistoryItem(entry)}
@@ -2396,6 +2440,7 @@ function HistoryDrawer({
   error,
   busyId,
   confirmClear,
+  language,
   onClose,
   onRefresh,
   onSelect,
@@ -2410,6 +2455,7 @@ function HistoryDrawer({
   error: string;
   busyId: string | null;
   confirmClear: boolean;
+  language: "zh" | "en";
   onClose: () => void;
   onRefresh: () => void;
   onSelect: (entry: HistoryEntry) => void;
@@ -2538,7 +2584,11 @@ function HistoryDrawer({
                       {entry.width} × {entry.height} px
                     </span>
                     <span className="mt-0.5 block text-[12px] font-semibold text-slate-600">
-                      上次打码 {entry.redactedCount} 处
+                      {language === "zh"
+                        ? `上次打码 ${entry.redactedCount} 处`
+                        : `Last redacted ${entry.redactedCount} ${
+                            entry.redactedCount === 1 ? "item" : "items"
+                          }`}
                     </span>
                   </span>
                   <ChevronRightIcon className="h-4 w-4 shrink-0 text-slate-500" />
@@ -2582,6 +2632,9 @@ function SettingsDrawer({
   };
   const setSilentMode = (silentMode: RedactionMode) => {
     onChange({ ...settings, silentMode });
+  };
+  const setLanguage = (language: AppSettings["language"]) => {
+    onChange({ ...settings, language });
   };
   const setRetention = (historyRetention: HistoryRetention) => {
     onChange({ ...settings, historyRetention });
@@ -2686,6 +2739,21 @@ function SettingsDrawer({
                 {autoStartError}
               </p>
             ) : null}
+          </div>
+        </section>
+
+        <section>
+          <SettingsSectionLabel icon={SettingsIcon} title="语言" />
+          <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-sm">
+            <SegmentedControl
+              ariaLabel="界面语言"
+              value={settings.language}
+              options={LANGUAGE_OPTIONS}
+              onChange={setLanguage}
+            />
+            <p className="mt-3 text-[13px] leading-5 text-[#334155]">
+              默认跟随系统；切换后立即生效。
+            </p>
           </div>
         </section>
 
@@ -3043,6 +3111,7 @@ function drawScene({
   zoom,
   pan,
   viewport,
+  language,
 }: {
   canvas: HTMLCanvasElement;
   image: LoadedImage;
@@ -3054,6 +3123,7 @@ function drawScene({
   zoom: number;
   pan: Point;
   viewport: Viewport;
+  language: "zh" | "en";
 }) {
   const context = prepareCanvas(canvas, viewport);
   if (!context) {
@@ -3103,6 +3173,7 @@ function drawScene({
     zoom,
     pan,
     viewport,
+    language,
   });
 }
 
@@ -3112,12 +3183,14 @@ function drawCandidateOverlays({
   zoom,
   pan,
   viewport,
+  language,
 }: {
   context: CanvasRenderingContext2D;
   candidates: SensitiveFinding[];
   zoom: number;
   pan: Point;
   viewport: Viewport;
+  language: "zh" | "en";
 }) {
   if (candidates.length === 0) {
     return;
@@ -3163,7 +3236,7 @@ function drawCandidateOverlays({
     );
     context.setLineDash([]);
 
-    const label = candidate.label;
+    const label = translateText(candidate.label, language);
     const labelWidth = Math.ceil(context.measureText(label).width) + 12;
     const labelHeight = 18;
     const labelX = clamp(

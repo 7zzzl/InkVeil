@@ -5,6 +5,7 @@ import {
   readTextFile,
   writeTextFile,
 } from "@tauri-apps/plugin-fs";
+import type { LanguagePreference } from "./i18n";
 import type { RedactionMode } from "./redact";
 
 export type AltQMode = "silent" | "editor";
@@ -19,6 +20,7 @@ export type AppSettings = {
   silentMode: RedactionMode;
   historyRetention: HistoryRetention;
   autoStart: boolean;
+  language: LanguagePreference;
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -26,6 +28,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   silentMode: "smart_replace",
   historyRetention: { mode: "count", limit: 10 },
   autoStart: false,
+  language: "auto",
 };
 
 const SETTINGS_FILE = "settings.json";
@@ -85,6 +88,10 @@ export function normalizeSettings(value: unknown): AppSettings {
     silentMode: normalizeMode(candidate.silentMode),
     historyRetention: normalizeRetention(candidate.historyRetention),
     autoStart: candidate.autoStart === true,
+    language:
+      candidate.language === "zh" || candidate.language === "en"
+        ? candidate.language
+        : "auto",
   };
 }
 

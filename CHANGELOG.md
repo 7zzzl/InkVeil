@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.3 — 2026-12-12
+
+### Added
+
+- Chinese and English interface with **System / 中文 / English** language
+  selection in Settings. The choice is persisted locally and applies
+  immediately, including the tray menu and native notifications.
+
 ## v0.1.2 — 2026-12-12
 
 ### Added

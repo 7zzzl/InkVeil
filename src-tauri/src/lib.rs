@@ -34,14 +34,23 @@ fn open_settings(app: &AppHandle) {
 }
 
 fn create_tray(app: &AppHandle) -> tauri::Result<()> {
-    let open_item = MenuItem::with_id(app, "open", "打开主窗口", true, None::<&str>)?;
-    let settings_item = MenuItem::with_id(app, "settings", "设置", true, None::<&str>)?;
-    let quit_item = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
+    let chinese = sys_locale::get_locale()
+        .map(|locale| locale.to_lowercase().starts_with("zh"))
+        .unwrap_or(false);
+    let (open_label, settings_label, quit_label, tooltip) = if chinese {
+        ("打开主窗口", "设置", "退出", "墨隐 InkVeil — 截图隐私打码助手")
+    } else {
+        ("Open InkVeil", "Settings", "Quit", "InkVeil — local screenshot redaction")
+    };
+    let open_item = MenuItem::with_id(app, "open", open_label, true, None::<&str>)?;
+    let settings_item =
+        MenuItem::with_id(app, "settings", settings_label, true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", quit_label, true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open_item, &settings_item, &quit_item])?;
 
     let mut builder = TrayIconBuilder::with_id("inkveil-tray")
         .menu(&menu)
-        .tooltip("墨隐 InkVeil — 截图隐私打码助手")
+        .tooltip(tooltip)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show_main_window(app),

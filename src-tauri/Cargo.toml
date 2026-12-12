@@ -1,6 +1,6 @@
 [package]
 name = "inkveil"
-version = "0.1.2"
+version = "0.1.3"
 description = "墨隐 InkVeil — 截图隐私打码与美化助手"
 authors = ["墨隐 InkVeil"]
 edition = "2024"
@@ -25,6 +25,7 @@ tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-notification = "2"
+sys-locale = "0.3"
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 # Keep image decode and clipboard conversions responsive in development;

@@ -1,7 +1,7 @@
 {
   "name": "inkveil",
   "private": true,
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "墨隐 InkVeil — 截图隐私打码与美化助手",
   "type": "module",
   "scripts": {
