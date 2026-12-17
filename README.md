@@ -73,7 +73,7 @@
 
 ### Windows
 
-运行 `InkVeil_0.1.2_x64-setup.exe`（NSIS 安装包）。安装包 **没有代码签名**，Windows SmartScreen 可能拦截：
+运行 Releases 中最新的 Windows NSIS 安装包（`InkVeil_<版本号>_x64-setup.exe`）。安装包 **没有代码签名**，Windows SmartScreen 可能拦截：
 
 1. 点击“更多信息”。
 2. 点击“仍要运行”。
