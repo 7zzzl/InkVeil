@@ -73,7 +73,7 @@ Download the latest build from [GitHub Releases](https://github.com/7zzzl/InkVei
 
 ### Windows
 
-Run `InkVeil_0.1.2_x64-setup.exe` (NSIS). The build is **not code-signed**, so Windows SmartScreen may show a warning:
+Run the latest Windows NSIS installer from Releases (`InkVeil_<version>_x64-setup.exe`). The build is **not code-signed**, so Windows SmartScreen may show a warning:
 
 1. Click **More info**.
 2. Click **Run anyway**.
